@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b0f14" />
+    <!--
+      connect-src names no data endpoint of any kind. The Unicode character tables are compiled into
+      the bundle at build time rather than fetched, so a scan makes NO network request at all — which
+      is a stronger claim than "we do not upload your text", and one you can check with your own
+      network inspector. The two third-party origins below are the page's analytics beacon and the
+      feedback widget; both are named in script-src AND connect-src, because naming only one makes
+      them fail silently.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://feedback.benrichardson.dev; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://cloudflareinsights.com https://feedback.benrichardson.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';"
+    />
+    <meta
+      name="description"
+      content="Find the characters in a file that your screen will not show you — smuggled instructions, zero-widths, bidi overrides and lookalikes — read what they say, and get the file back cleaned. Runs entirely in your browser."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta property="og:title" content="Charsight" />
+    <meta
+      property="og:description"
+      content="See the characters your screen is not showing you — and read what they say."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://charsight.benrichardson.dev/" />
+    <meta property="og:image" content="https://charsight.benrichardson.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Charsight" />
+    <meta
+      name="twitter:description"
+      content="See the characters your screen is not showing you — and read what they say."
+    />
+    <meta name="twitter:image" content="https://charsight.benrichardson.dev/og.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Charsight" />
+    <title>Charsight — see the characters that are in your file but not on your screen</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Charsight",
+        "description": "See the characters your screen is not showing you — and read what they say.",
+        "url": "https://charsight.benrichardson.dev/",
+        "image": "https://charsight.benrichardson.dev/og.png",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Web browser",
+        "browserRequirements": "Requires JavaScript",
+        "author": { "@type": "Person", "name": "Ben Richardson", "url": "https://benrichardson.dev" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+    <script
+      defer
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "ba2bab2193ba42c1bea3d6714fcd0e28"}'
+    ></script>
+    <script defer src="https://feedback.benrichardson.dev/w.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="site-header">
+        <div class="brand">
+          <img class="brand-mark" src="/favicon.svg" alt="" width="32" height="32" />
+          <div>
+            <h1>Charsight</h1>
+            <p class="brand-tagline">See what your screen is not showing you.</p>
+          </div>
+        </div>
+        <nav class="site-nav" aria-label="About this tool">
+          <button type="button" class="nav-btn" data-modal="how">How it works</button>
+          <button type="button" class="nav-btn" data-modal="privacy">Privacy</button>
+          <button type="button" class="nav-btn" data-modal="limits">Limits</button>
+          <button type="button" class="nav-btn" data-modal="about">About</button>
+          <button type="button" class="nav-btn" id="theme-toggle" aria-label="Switch theme">Theme</button>
+          <button type="button" class="nav-btn" id="log-toggle" aria-expanded="false">Log</button>
+        </nav>
+      </header>
+
+      <main class="main-content">
+        <section class="hero" id="hero">
+          <h2 id="hero-title"></h2>
+          <p id="hero-body"></p>
+        </section>
+
+        <button type="button" class="trust-banner" data-modal="privacy" id="trust-banner">
+          <strong id="trust-strong"></strong>
+          <span id="trust-body"></span>
+          <em>Read the full privacy model &rarr;</em>
+        </button>
+
+        <section class="panel" id="input-panel">
+          <div class="input-head">
+            <h2>1 · Give it something to read</h2>
+            <div class="dz-actions">
+              <button type="button" class="pill" id="try-sample">Try a sample</button>
+              <button type="button" class="pill" id="pick-file">Open files</button>
+              <button type="button" class="pill" id="pick-folder">Open a folder</button>
+              <button type="button" class="btn btn-ghost" id="start-over" hidden>Clear</button>
+              <input type="file" id="file-input" multiple hidden />
+              <input type="file" id="folder-input" hidden />
+            </div>
+          </div>
+          <div class="dropzone" id="dropzone">
+            <label class="sr-only" for="paste-input">Text to check</label>
+            <textarea
+              id="paste-input"
+              rows="7"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              placeholder="Paste text here — or drop files, or a whole folder, anywhere on this box."
+            ></textarea>
+            <p class="dz-hint" id="dz-hint">
+              Text, source, data, Markdown, saved web pages and PDFs. Office documents are out of
+              scope. Your files are read here and never uploaded.
+            </p>
+          </div>
+          <p class="field-note" id="input-note" aria-live="polite"></p>
+          <div class="progress" id="progress" hidden>
+            <div class="progress-row">
+              <div class="progress-bar"><span id="progress-fill"></span></div>
+              <button type="button" class="btn btn-ghost" id="cancel">Cancel</button>
+            </div>
+            <p class="field-note" id="progress-label"></p>
+          </div>
+        </section>
+
+        <p class="run-summary" id="run-summary" role="status" hidden></p>
+
+        <section class="panel panel-message" id="message-panel" hidden>
+          <h2 id="message-heading" tabindex="-1">2 · What it says</h2>
+          <p class="field-note" id="message-note"></p>
+          <div id="message-list"></div>
+        </section>
+
+        <section class="panel" id="reveal-panel" hidden>
+          <div class="input-head">
+            <h2>3 · Where it is</h2>
+            <div class="table-toolbar">
+              <label class="inline-field">
+                <span>File</span>
+                <select id="reveal-file"></select>
+              </label>
+              <label class="inline-field" id="dir-field" hidden>
+                <span>Reading direction</span>
+                <select id="reveal-dir">
+                  <option value="ltr" selected>Left to right</option>
+                  <option value="rtl">Right to left</option>
+                  <option value="auto">Automatic</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <p class="field-note" id="reveal-note"></p>
+          <div class="reveal-scroll"><div id="reveal" class="reveal"></div></div>
+          <div id="bidi-pane" hidden>
+            <h3>What a human sees, and what a parser sees</h3>
+            <p class="field-note">
+              The left column is your own browser rendering the line. The right column is the same
+              line in the order a compiler, parser or agent reads it, with every directional control
+              written out. This is a comparison, not an implementation of the Unicode Bidirectional
+              Algorithm — see Limits.
+            </p>
+            <div class="bidi-grid" id="bidi-grid"></div>
+          </div>
+        </section>
+
+        <section class="panel" id="ledger-panel" hidden>
+          <div class="input-head">
+            <h2>4 · Decide what happens</h2>
+            <div class="table-toolbar">
+              <label class="inline-field">
+                <span>Profile</span>
+                <select id="profile">
+                  <option value="report">Report only</option>
+                  <option value="balanced" selected>Balanced</option>
+                  <option value="strict">Strict</option>
+                </select>
+              </label>
+              <label class="inline-field">
+                <span>Show</span>
+                <select id="filter-severity">
+                  <option value="acted" selected>Things to decide</option>
+                  <option value="all">Everything, including legitimate uses</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <p class="field-note" id="profile-note"></p>
+          <ul class="ledger" id="ledger"></ul>
+        </section>
+
+        <section class="panel" id="export-panel" hidden>
+          <h2>5 · Take the files</h2>
+          <p class="field-note" id="export-note"></p>
+          <div class="actions-row">
+            <button type="button" class="btn btn-primary" id="dl-zip">Download everything (.zip)</button>
+            <button type="button" class="btn" id="share" hidden>Share</button>
+            <button type="button" class="btn" id="dl-report">Report only</button>
+            <button type="button" class="btn" id="dl-csv">Findings only</button>
+            <button type="button" class="btn" id="copy-cleaned" hidden>Copy cleaned text</button>
+          </div>
+          <p class="field-note" id="verify-note" aria-live="polite"></p>
+        </section>
+
+        <section class="limits-strip" id="limits-strip" aria-label="What this cannot tell you">
+          <h2>What this cannot tell you</h2>
+          <p class="honesty" id="honesty"></p>
+          <ul id="limits-list"></ul>
+        </section>
+
+        <div id="error" class="error-box" hidden role="alert">
+          <p id="error-text"></p>
+          <button type="button" class="btn" id="retry">Try again</button>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-inner">
+          Built by
+          <a href="https://benrichardson.dev/" target="_blank" rel="noopener">benrichardson.dev</a>
+          ·
+          <a href="https://lab.benrichardson.dev" target="_blank" rel="noopener">more tools &amp; sites</a>
+        </div>
+      </footer>
+    </div>
+
+    <aside id="drawer" class="drawer" hidden aria-label="Event log">
+      <div class="drawer-head">
+        <h2>Event log</h2>
+        <div class="drawer-head-actions">
+          <button type="button" class="icon-btn" id="log-copy" title="Copy the log">Copy</button>
+          <button type="button" class="icon-btn" id="log-close" aria-label="Close the event log">×</button>
+        </div>
+      </div>
+      <ol class="drawer-list" id="drawer-list" aria-live="polite"></ol>
+    </aside>
+
+    <div id="modal-host" class="modal-host" hidden>
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+          <h2 id="modal-title"></h2>
+          <button type="button" class="icon-btn" id="modal-close" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="tooltip" class="tooltip" hidden></div>
+
+    <template id="tpl-how"><div id="how-body"></div></template>
+
+    <template id="tpl-privacy">
+      <h3>Protected</h3>
+      <ul id="privacy-protected"></ul>
+      <h3>Not protected</h3>
+      <ul id="privacy-not"></ul>
+      <h3>Trust surface</h3>
+      <ul id="privacy-trust"></ul>
+    </template>
+
+    <template id="tpl-limits">
+      <p class="honesty" id="limits-honesty"></p>
+      <ul id="limits-modal-list"></ul>
+    </template>
+
+    <template id="tpl-about">
+      <div id="about-body"></div>
+      <p>
+        Character names, blocks, scripts and lookalike data come from the
+        <a href="https://www.unicode.org/Public/UCD/latest/ucd/" target="_blank" rel="noopener"
+          >Unicode Character Database</a
+        >
+        and
+        <a href="https://www.unicode.org/reports/tr39/" target="_blank" rel="noopener">UTS #39</a>,
+        compiled into this page at build time. PDFs are read with
+        <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">pdf.js</a>. The
+        version of Unicode this build was made against is <code id="ucd-version"></code>.
+      </p>
+      <p>
+        Counting tokens was deliberately left out — for a real token budget rendered through a
+        model's own chat template, use
+        <a href="https://chatprint.benrichardson.dev" target="_blank" rel="noopener">chatprint</a>.
+        For secrets and personal data in a dataset, use
+        <a href="https://scrubjay.benrichardson.dev" target="_blank" rel="noopener">scrubjay</a>.
+      </p>
+      <p>
+        Built by <a href="https://benrichardson.dev/" target="_blank" rel="noopener">Ben Richardson</a>.
+        More tools and sites at
+        <a href="https://lab.benrichardson.dev" target="_blank" rel="noopener">lab.benrichardson.dev</a>.
+        Source at
+        <a href="https://github.com/ben-gy/charsight" target="_blank" rel="noopener">github.com/ben-gy/charsight</a>.
+      </p>
+    </template>
+
+    <template id="tpl-keys">
+      <dl class="keymap">
+        <dt><kbd>Cmd/Ctrl</kbd> + <kbd>V</kbd></dt>
+        <dd>Paste from anywhere on the page</dd>
+        <dt><kbd>Cmd/Ctrl</kbd> + <kbd>Enter</kbd></dt>
+        <dd>Check what is in the box</dd>
+        <dt><kbd>E</kbd></dt>
+        <dd>Jump to the files you can take</dd>
+        <dt><kbd>L</kbd></dt>
+        <dd>Open the event log</dd>
+        <dt><kbd>Esc</kbd></dt>
+        <dd>Close whatever is open</dd>
+        <dt><kbd>?</kbd></dt>
+        <dd>This help</dd>
+      </dl>
+    </template>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

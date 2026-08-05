@@ -1,0 +1,30 @@
+{
+  "name": "charsight",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "description": "See the text that is in your file but not on your screen — and read what it says.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "data": "node scripts/build-unicode-tables.mjs",
+    "samples": "node scripts/build-samples.mjs",
+    "notices": "node scripts/make-notices.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "pdfjs-dist": "^6.2.108"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "jsdom": "^25.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^7.1.13",
+    "vite-plugin-pwa": "^1.0.3",
+    "vitest": "^3.2.6"
+  }
+}

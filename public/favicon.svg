@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Charsight">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111a22" />
+      <stop offset="1" stop-color="#06282c" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tile)" />
+  <!-- The dotted box is the conventional placeholder a renderer draws for a character it will not
+       show. Charsight's whole idea is that something is inside it. -->
+  <rect
+    x="15.5"
+    y="13.5"
+    width="33"
+    height="37"
+    rx="4"
+    fill="none"
+    stroke="#7e9aa6"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-dasharray="6 5.4"
+  />
+  <circle cx="32" cy="32" r="6.5" fill="#3ddad0" />
+</svg>

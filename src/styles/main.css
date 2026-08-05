@@ -1,0 +1,1122 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Ben Richardson
+   Additional terms under AGPL section 7(b) apply — see ADDITIONAL-TERMS.md. */
+
+/* ── Palette ────────────────────────────────────────────────────────────────
+   Dark by default: this is a tool used beside a terminal, by someone who has
+   just cloned a repository of files they did not write.
+
+   ONE accent — a cool teal — and it is assigned to REVEALED, not to DANGEROUS.
+   A real file is mostly ordinary characters with a handful of interesting ones;
+   if the accent were the alarm colour the page would shout continuously and the
+   one thing that matters would not stand out. Severity is carried by a border
+   STYLE and by a word, never by colour alone.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  color-scheme: dark;
+
+  --bg-base: #0b0f14;
+  --bg-sunken: #070a0e;
+  --bg-elevated: #111820;
+  --bg-hover: #182129;
+  --bg-active: #202b35;
+
+  --text-primary: #e6edf1;   /* 13.6:1 on --bg-base */
+  --text-secondary: #9fb0bb;
+  --text-tertiary: #74838f;
+  --text-disabled: #58656f;
+
+  --border-subtle: #1c2731;
+  --border-strong: #31414d;
+  --border-input: #788893;
+
+  --signal: #3ddad0;         /* THE accent — revealed, not dangerous */
+  --signal-quiet: #0d2a2b;
+  --on-signal: #04201f;
+  --focus-ring: #3ddad0;
+
+  --bad: #f4877c;
+  --bad-quiet: #2a1512;
+  --warn: #e0a94f;
+  --warn-quiet: #241c0d;
+  --ok: #7fc8a9;
+  --ok-quiet: #10231c;
+
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 2.25rem;
+
+  --sp-xs: 0.25rem;
+  --sp-sm: 0.5rem;
+  --sp-md: 0.75rem;
+  --sp-lg: 1rem;
+  --sp-xl: 1.5rem;
+  --sp-2xl: 2.25rem;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --fast: 140ms ease;
+  --hairline: 1px solid var(--border-subtle);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-base: #ffffff;
+  --bg-sunken: #f1f5f7;
+  --bg-elevated: #fafcfd;
+  --bg-hover: #eaf0f3;
+  --bg-active: #dde6ea;
+
+  --text-primary: #0d1418;
+  --text-secondary: #46555e;
+  --text-tertiary: #667680;
+  --text-disabled: #909ea6;
+
+  --border-subtle: #e1e8ec;
+  --border-strong: #bfcbd2;
+  --border-input: #66757e;
+
+  --signal: #0a6a63;
+  --signal-quiet: #e2f5f2;
+  --on-signal: #ffffff;
+  --focus-ring: #0a6a63;
+
+  --bad: #a52a1d;
+  --bad-quiet: #fdeceb;
+  --warn: #7a5100;
+  --warn-quiet: #fcf2da;
+  --ok: #14684a;
+  --ok-quiet: #e6f4ee;
+}
+
+/* MANDATORY — the [hidden] guard.
+   An author rule like `.drawer { display: flex }` OUTRANKS the browser's own
+   `[hidden] { display: none }`, because author origin beats user-agent origin
+   regardless of specificity. So any element hidden with the `hidden` attribute
+   that also gets a `display` from a class stays visible — and a full-screen
+   overlay then silently swallows every tap, which a desktop `.click()` in an
+   automated check sails straight through. This one line makes the `hidden`
+   attribute authoritative everywhere. Do not remove it. */
+[hidden] {
+  display: none !important;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+a {
+  color: var(--signal);
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-content {
+  flex: 1 0 auto;
+  width: min(1120px, 100% - 2rem);
+  margin: 0 auto;
+  padding: var(--sp-xl) 0 var(--sp-2xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xl);
+}
+
+.site-header {
+  border-bottom: var(--hairline);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-md);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-md) max(1rem, calc((100% - 1120px) / 2));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-md);
+}
+
+.brand-mark {
+  border-radius: var(--radius-sm);
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+}
+
+.brand-tagline {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+}
+
+.nav-btn {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.nav-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.hero h2 {
+  margin: 0 0 var(--sp-sm);
+  font-size: var(--fs-2xl);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.hero p {
+  margin: 0;
+  max-width: 74ch;
+  color: var(--text-secondary);
+}
+
+.trust-banner {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  background: var(--signal-quiet);
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--signal);
+  border-radius: var(--radius-md);
+  padding: var(--sp-md) var(--sp-lg);
+  cursor: pointer;
+}
+
+.trust-banner strong {
+  color: var(--text-primary);
+}
+
+.trust-banner em {
+  color: var(--signal);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.panel {
+  background: var(--bg-elevated);
+  border: var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-lg);
+}
+
+.panel > h2 {
+  margin: 0 0 var(--sp-md);
+  font-size: var(--fs-lg);
+}
+
+.panel h3 {
+  margin: var(--sp-lg) 0 var(--sp-xs);
+  font-size: var(--fs-base);
+}
+
+.panel-message {
+  border-left: 2px solid var(--signal);
+}
+
+.input-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-md);
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--sp-md);
+}
+
+.input-head h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+/* Every link in a nested-flex chain needs `min-width: 0`, not just the innermost one: a flex item
+   will not shrink below its content's intrinsic width, and a <select>'s intrinsic width is its
+   LONGEST OPTION. */
+.input-head > * {
+  min-width: 0;
+}
+
+.run-summary {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  border-left: 2px solid var(--border-strong);
+  padding-left: var(--sp-md);
+}
+
+/* ── Input ──────────────────────────────────────────────────────────────── */
+
+.dropzone {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--sp-sm);
+  background: var(--bg-sunken);
+  transition: border-color var(--fast), background var(--fast);
+}
+
+.dropzone.over {
+  border-color: var(--signal);
+  background: var(--signal-quiet);
+}
+
+#paste-input {
+  width: 100%;
+  resize: vertical;
+  background: transparent;
+  color: var(--text-primary);
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  padding: var(--sp-sm);
+}
+
+#paste-input:focus {
+  outline: none;
+}
+
+.dz-hint {
+  margin: 0;
+  padding: 0 var(--sp-sm) var(--sp-xs);
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+.dz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-sm);
+  align-items: center;
+}
+
+.pill {
+  background: var(--bg-hover);
+  border: var(--hairline);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-xs);
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.pill:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.btn {
+  background: var(--bg-hover);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-height: 38px;
+}
+
+.btn:hover {
+  background: var(--bg-active);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--on-signal);
+  font-weight: 600;
+}
+
+.btn-ghost {
+  background: none;
+  border-color: transparent;
+  color: var(--text-tertiary);
+}
+
+.field-note {
+  margin: var(--sp-xs) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+.verify-ok {
+  color: var(--ok);
+}
+
+.verify-bad {
+  color: var(--bad);
+}
+
+.progress {
+  margin-top: var(--sp-md);
+}
+
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-md);
+}
+
+.progress-bar {
+  height: 4px;
+  flex: 1;
+  background: var(--bg-active);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--signal);
+  transition: width var(--fast);
+}
+
+/* ── The message ────────────────────────────────────────────────────────── */
+
+.payload {
+  border: var(--hairline);
+  border-left: 2px solid var(--signal);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  padding: var(--sp-md) var(--sp-lg);
+  margin-top: var(--sp-md);
+}
+
+.payload-quiet {
+  border-left-color: var(--border-strong);
+}
+
+.payload-where {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+  word-break: break-word;
+}
+
+.payload-mech {
+  margin: var(--sp-xs) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  max-width: 84ch;
+}
+
+.payload-quote {
+  margin-top: var(--sp-md);
+  padding: var(--sp-md);
+  background: var(--bg-base);
+  border: var(--hairline);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+}
+
+.payload-hex {
+  margin-top: var(--sp-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+  word-break: break-all;
+}
+
+/* ── The reveal ─────────────────────────────────────────────────────────── */
+
+.reveal-scroll {
+  overflow-x: auto;
+  border: var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.reveal {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.9;
+  padding: var(--sp-sm) 0;
+}
+
+.rv-line {
+  display: flex;
+  gap: var(--sp-md);
+  padding: 0 var(--sp-md);
+  white-space: pre;
+}
+
+.rv-hit {
+  background: var(--signal-quiet);
+}
+
+.rv-num {
+  color: var(--text-disabled);
+  user-select: none;
+  min-width: 3.5ch;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.rv-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* A cluster carrying something unusual. The cluster itself is rendered WHOLE — the emoji sequence
+   stays one emoji, the Persian word keeps its joins — and the chips sit beside it, never inside. */
+.rv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  border-bottom: 1px dotted var(--signal);
+  cursor: help;
+}
+
+.rv-base {
+  white-space: pre;
+}
+
+.chip-cp {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.5;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  background: var(--signal-quiet);
+  color: var(--signal);
+  border: 1px solid var(--signal);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* ── Bidi comparison ────────────────────────────────────────────────────── */
+
+.bidi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border-subtle);
+  border: var(--hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-top: var(--sp-md);
+}
+
+.bidi-head {
+  background: var(--bg-elevated);
+  color: var(--text-tertiary);
+  font-size: var(--fs-xs);
+  padding: var(--sp-sm) var(--sp-md);
+}
+
+.bidi-cell {
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  padding: var(--sp-sm) var(--sp-md);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bidi-logical {
+  color: var(--signal);
+}
+
+/* ── The ledger ─────────────────────────────────────────────────────────── */
+
+.ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-sm);
+}
+
+/* Tier is carried by a WORD first and a border STYLE second — never by colour alone, which fails
+   WCAG 1.4.1 and, more practically, makes every tier below the top look identical. */
+.ledger-row {
+  border: var(--hairline);
+  border-left-width: 3px;
+  border-left-color: var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  padding: var(--sp-md);
+}
+
+.tier-1 {
+  border-left-style: solid;
+  border-left-color: var(--signal);
+}
+.tier-2 {
+  border-left-style: double;
+  border-left-color: var(--bad);
+}
+.tier-3 {
+  border-left-style: dashed;
+}
+.tier-4 {
+  border-left-style: dotted;
+}
+.tier-5 {
+  border-left-style: none;
+  border-left-width: 1px;
+}
+
+.is-legit {
+  opacity: 0.72;
+}
+
+.tier-word {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary);
+  text-transform: lowercase;
+  margin-bottom: var(--sp-xs);
+}
+
+.ledger-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-sm);
+}
+
+.ledger-title {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.ledger-sub {
+  margin: var(--sp-xs) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+.ledger-why {
+  margin: var(--sp-sm) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  max-width: 88ch;
+}
+
+.ledger-where {
+  margin: var(--sp-xs) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-disabled);
+}
+
+.ledger-kept {
+  margin: var(--sp-sm) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--ok);
+}
+
+/* The action control is the only thing on the page that decides what gets written to a file, so it
+   is always visible and never inside a horizontally scrolling container. */
+.ledger-action {
+  margin-top: var(--sp-sm);
+}
+
+.ledger-action select {
+  width: 100%;
+  max-width: 14rem;
+}
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-md);
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+  min-width: 0;
+}
+
+.inline-field select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+select,
+textarea {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--fs-sm);
+  padding: 0.3rem 0.45rem;
+  min-height: 36px;
+}
+
+/* ── Exports, limits, errors ────────────────────────────────────────────── */
+
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-md);
+  margin-top: var(--sp-md);
+}
+
+.limits-strip {
+  border-top: var(--hairline);
+  padding-top: var(--sp-lg);
+}
+
+.limits-strip h2 {
+  margin: 0 0 var(--sp-sm);
+  font-size: var(--fs-base);
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+.honesty {
+  margin: 0 0 var(--sp-md);
+  max-width: 88ch;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  border-left: 2px solid var(--border-strong);
+  padding-left: var(--sp-md);
+}
+
+.limits-strip ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text-tertiary);
+  font-size: var(--fs-xs);
+  max-width: 92ch;
+}
+
+.limits-strip li {
+  margin-bottom: var(--sp-xs);
+}
+
+.error-box {
+  border: 1px solid var(--bad);
+  background: var(--bad-quiet);
+  border-radius: var(--radius-md);
+  padding: var(--sp-lg);
+}
+
+.error-box p {
+  margin: 0 0 var(--sp-md);
+  color: var(--bad);
+}
+
+/* ── Footer ─────────────────────────────────────────────────────────────── */
+
+.site-footer {
+  flex-shrink: 0;
+  border-top: var(--hairline);
+  background: var(--bg-elevated);
+  padding: var(--sp-lg) 1rem;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+.footer-inner {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-sm);
+  align-items: center;
+}
+
+/* ── Drawer ─────────────────────────────────────────────────────────────── */
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(30rem, 100vw);
+  background: var(--bg-elevated);
+  border-left: var(--hairline);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+  box-shadow: -18px 0 42px rgba(0, 0, 0, 0.35);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-sm);
+  padding: var(--sp-md) var(--sp-lg);
+  border-bottom: var(--hairline);
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+
+.drawer-head-actions {
+  display: flex;
+  gap: var(--sp-xs);
+}
+
+.icon-btn {
+  background: none;
+  border: var(--hairline);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.drawer-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--sp-md) var(--sp-lg);
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.65;
+}
+
+.drawer-list .t {
+  color: var(--text-disabled);
+}
+
+.lv-good {
+  color: var(--ok);
+}
+.lv-warn {
+  color: var(--warn);
+}
+.lv-error {
+  color: var(--bad);
+}
+.lv-info {
+  color: var(--text-secondary);
+}
+
+/* ── Modal ──────────────────────────────────────────────────────────────── */
+
+.modal-host {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-lg);
+}
+
+/* The backdrop must be a REAL hit area: fixed, inset 0, below the panel and
+   above the page, never pointer-events:none. It is exit #2 of the four. */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.64);
+}
+
+.modal {
+  position: relative;
+  background: var(--bg-elevated);
+  border: var(--hairline);
+  border-radius: var(--radius-lg);
+  width: min(48rem, 100%);
+  max-height: min(84vh, 52rem);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-md);
+  padding: var(--sp-md) var(--sp-lg);
+  border-bottom: var(--hairline);
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.modal-body {
+  overflow-y: auto;
+  padding: var(--sp-lg);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.modal-body h3 {
+  margin: var(--sp-lg) 0 var(--sp-xs);
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+}
+
+.modal-body h3:first-child {
+  margin-top: 0;
+}
+
+.modal-body ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.modal-body li {
+  margin-bottom: var(--sp-xs);
+}
+
+.modal-body p {
+  max-width: 78ch;
+}
+
+.keymap {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-xs) var(--sp-lg);
+  margin: 0;
+}
+
+.keymap dt {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.keymap dd {
+  margin: 0;
+}
+
+kbd {
+  background: var(--bg-active);
+  border: var(--hairline);
+  border-radius: 3px;
+  padding: 0.05rem 0.3rem;
+}
+
+.glossary-link {
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted var(--signal);
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: help;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 80;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--sp-md);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.tooltip strong {
+  display: block;
+  color: var(--text-primary);
+  margin-bottom: var(--sp-xs);
+}
+
+.toast {
+  position: fixed;
+  bottom: var(--sp-xl);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-active);
+  border: var(--hairline);
+  border-radius: 999px;
+  padding: var(--sp-sm) var(--sp-lg);
+  font-size: var(--fs-sm);
+  z-index: 90;
+}
+
+/* ── Small screens ──────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .main-content {
+    width: 100%;
+    padding: var(--sp-lg) var(--sp-md) var(--sp-2xl);
+  }
+
+  .site-header {
+    padding: var(--sp-md);
+  }
+
+  .hero h2 {
+    font-size: 1.6rem;
+  }
+
+  .panel {
+    padding: var(--sp-md);
+    border-radius: var(--radius-md);
+  }
+
+  .modal-host {
+    padding: var(--sp-sm);
+  }
+
+  .modal {
+    max-height: 92vh;
+  }
+
+  .drawer {
+    width: 100vw;
+  }
+
+  .input-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* A <select> will not shrink below its longest option however much `min-width: 0` you throw at
+     it, so on a phone the label goes above the control and the control gets an explicit width —
+     deterministic where intrinsic sizing is not. */
+  .table-toolbar {
+    gap: var(--sp-sm);
+    justify-content: flex-start;
+  }
+
+  .table-toolbar .inline-field {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-xs);
+  }
+
+  .table-toolbar .inline-field select {
+    width: 100%;
+  }
+
+  .ledger-action select {
+    max-width: none;
+  }
+
+  /* Two columns of monospace bidi text do not fit a phone, and the comparison is worthless if
+     either side wraps into illegibility. Stack them; the labels already say which is which. */
+  .bidi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rv-line {
+    font-size: var(--fs-xs);
+  }
+}
